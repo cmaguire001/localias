@@ -1,0 +1,35 @@
+# Temporary Codemagic config for Chris's fork only (cmaguire001/localias).
+# NOT for upstream peterldowns/localias - never include in a PR.
+# Purpose: macOS check of the -q/--quiet candidate (issue #67).
+definitions:
+  instance: &instance
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+workflows:
+  mac-check:
+    name: localias mac check (fork only)
+    <<: *instance
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: '*-mac-check'
+          include: true
+    scripts:
+      - name: Install mise + toolchain
+        script: |
+          curl -fsSL https://mise.run | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          mise install
+          mise exec -- go version
+          sw_vers
+          uname -m
+      - name: gofmt vet test race build
+        script: |
+          export PATH="$HOME/.local/bin:$PATH"
+          test -z "$(mise exec -- gofmt -l .)"
+          mise exec -- go vet ./...
+          mise exec -- go test -race ./... -count=1
+          mise exec -- go build -o /tmp/localias ./cmd/localias
+          /tmp/localias --help
+          /tmp/localias run --help
